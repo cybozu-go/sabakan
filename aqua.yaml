@@ -15,6 +15,7 @@ registries:
 packages:
   # development tools
   - name: golangci/golangci-lint@v2.12.2
+  - name: suzuki-shunsuke/pinact@v5.0.2
   # test tools (installed by `make test-tools`)
   - name: cloudflare/cfssl/cfssl@v1.6.5
     tags: [test]
