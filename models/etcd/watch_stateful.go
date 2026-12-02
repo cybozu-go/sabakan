@@ -6,9 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 
 	"github.com/cybozu-go/log"
-	"github.com/cybozu-go/well"
 	clientv3 "go.etcd.io/etcd/client/v3"
 )
 
@@ -74,7 +74,7 @@ func (d *driver) initStateful(ctx context.Context) (int64, error) {
 }
 
 // Helper function to pool events
-func poolEvents(ctx context.Context, sendCh chan<- EventPool, recvCh <-chan EventPool) error {
+func poolEvents(ctx context.Context, sendCh chan<- EventPool, recvCh <-chan EventPool) {
 	var ep EventPool
 
 	for {
@@ -83,7 +83,7 @@ func poolEvents(ctx context.Context, sendCh chan<- EventPool, recvCh <-chan Even
 			case sendCh <- ep:
 				ep.Events = nil
 			case <-ctx.Done():
-				return nil
+				return
 			case ep2 := <-recvCh:
 				ep.Rev = ep2.Rev
 				ep.Events = append(ep.Events, ep2.Events...)
@@ -93,7 +93,7 @@ func poolEvents(ctx context.Context, sendCh chan<- EventPool, recvCh <-chan Even
 
 		select {
 		case <-ctx.Done():
-			return nil
+			return
 		case ep = <-recvCh:
 		}
 	}
@@ -132,16 +132,23 @@ RETRY:
 
 	// a helper goroutine to pool events
 	poolCh := make(chan EventPool)
-	env := well.NewEnvironment(ctx)
-	env.Go(func(ctx context.Context) error {
-		return poolEvents(ctx, ch, poolCh)
+	poolCtx, cancel := context.WithCancel(ctx)
+
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		poolEvents(poolCtx, ch, poolCh)
 	})
-	env.Stop()
+
+	stopPool := func() {
+		cancel()
+		wg.Wait()
+	}
 
 	for resp := range rch {
 		err := resp.Err()
 		if err != nil {
 			if resp.CompactRevision == 0 {
+				stopPool()
 				return err
 			}
 
@@ -150,6 +157,7 @@ RETRY:
 			})
 			err := d.saveLastRev(0)
 			if err != nil {
+				stopPool()
 				return err
 			}
 
@@ -157,6 +165,7 @@ RETRY:
 			// https://godoc.org/go.etcd.io/etcd/client/v3#Watcher
 			for range rch {
 			}
+			stopPool()
 			goto RETRY
 		}
 
@@ -170,6 +179,6 @@ RETRY:
 		}
 	}
 
-	env.Cancel(nil)
-	return env.Wait()
+	stopPool()
+	return nil
 }
