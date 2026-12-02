@@ -119,6 +119,10 @@ func NewServer(model sabakan.Model, ipxePath, cryptsetupPath string, advertiseUR
 
 // ServeHTTP implements http.Handler.ServeHTTP
 func (s Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	ctx, id := withRequestID(r.Context())
+	r = r.WithContext(ctx)
+	w.Header().Set(requestIDHeader, id)
+
 	w2 := &recorderWriter{ResponseWriter: w}
 	if s.TLSServer {
 		s.serveHTTPS(w2, r)

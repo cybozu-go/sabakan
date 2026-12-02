@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"github.com/cybozu-go/log"
-	"github.com/cybozu-go/well"
 )
 
 func renderJSON(w http.ResponseWriter, data any, status int) {
@@ -21,9 +20,14 @@ func renderJSON(w http.ResponseWriter, data any, status int) {
 }
 
 func renderError(ctx context.Context, w http.ResponseWriter, e APIError) {
-	fields := well.FieldsFromContext(ctx)
-	fields["status"] = e.Status
-	fields[log.FnError] = e.Error()
+	fields := map[string]any{
+		"status":    e.Status,
+		log.FnError: e.Error(),
+	}
+	if id := requestIDFromContext(ctx); id != "" {
+		fields[log.FnRequestID] = id
+	}
+
 	log.Error(http.StatusText(e.Status), fields)
 
 	w.Header().Set("Content-Type", "application/json")
