@@ -19,6 +19,8 @@ func auditKey(t time.Time) string {
 	return KeyAudit + t.UTC().Format("20060102") + "/"
 }
 
+// TODO: Persist audit logs atomically with data changes to prevent
+// audit log loss when the process crashes or etcd operations fail.
 func (d *driver) addLog(ctx context.Context, ts time.Time, rev int64, cat sabakan.AuditCategory,
 	instance, action, detail string,
 ) {
@@ -35,6 +37,9 @@ func (d *driver) addLog(ctx context.Context, ts time.Time, rev int64, cat sabaka
 	}
 
 	key := auditKey(ts) + fmt.Sprintf("%016x", uint64(rev))
+	// Preserve audit logs even if the client disconnects.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
 	_, err = d.client.Put(ctx, key, string(j))
 	if err == nil {
 		return

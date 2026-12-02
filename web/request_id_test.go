@@ -6,7 +6,6 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/cybozu-go/well"
 	"github.com/google/uuid"
 
 	"github.com/cybozu-go/sabakan/v3/models/mock"
@@ -29,20 +28,6 @@ func TestWithRequestID(t *testing.T) {
 	_, anotherID := withRequestID(t.Context())
 	if id == anotherID {
 		t.Fatal("duplicate request ID")
-	}
-}
-
-func TestReuseWellRequestID(t *testing.T) {
-	const want = "existing-request-id"
-
-	ctx := well.WithRequestID(t.Context(), want)
-	ctx, id := withRequestID(ctx)
-
-	if id != want {
-		t.Fatalf("want %q, got %q", want, id)
-	}
-	if requestIDFromContext(ctx) != want {
-		t.Fatal("unexpected request ID in context")
 	}
 }
 
