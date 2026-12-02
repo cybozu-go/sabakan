@@ -18,4 +18,4 @@ RUN chmod -R +xr /usr/local/sabakan/bin
 VOLUME /var/lib/sabakan
 ENV PATH=/usr/local/sabakan/bin:"$PATH"
 
-ENTRYPOINT ["/usr/local/sabakan/bin/sabakan", "-dhcp-bind", "0.0.0.0:67", "-logformat", "json"]
+ENTRYPOINT ["/usr/local/sabakan/bin/sabakan", "-dhcp-bind", "0.0.0.0:67"]
