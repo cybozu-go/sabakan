@@ -1,0 +1,11 @@
+packages:
+  - type: github_release
+    repo_owner: flatcar
+    repo_name: container-linux-config-transpiler
+    description: The `ct` utility for Flatcar Container Linux
+    asset: ct-{{.Version}}-x86_64-unknown-linux-gnu
+    format: raw
+    supported_envs:
+      - linux/amd64
+    files:
+      - name: ct

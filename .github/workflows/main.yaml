@@ -29,8 +29,8 @@ jobs:
         with:
           bot-id: '${{ vars.TAKUMI_GUARD_BOT_ID }}'
 
-      - name: Install test tools
-        run: make SUDO="sudo" test-tools
+      - name: Setup aqua
+        uses: ./.github/actions/aqua
 
       - name: Check auto-generated files
         run: make check-generated
@@ -63,8 +63,8 @@ jobs:
         with:
           bot-id: '${{ vars.TAKUMI_GUARD_BOT_ID }}'
 
-      - name: Install test tools
-        run: make SUDO="sudo" test-tools
+      - name: Setup aqua
+        uses: ./.github/actions/aqua
 
       - name: Build binaries
         run: make build
@@ -92,11 +92,8 @@ jobs:
         with:
           bot-id: '${{ vars.TAKUMI_GUARD_BOT_ID }}'
 
-      - name: Install test tools
-        run: make SUDO="sudo" test-tools
-
-      - name: Setup cfssl
-        run: make SUDO="sudo" setup-cfssl
+      - name: Setup aqua
+        uses: ./.github/actions/aqua
 
       - name: Build binaries
         run: make build

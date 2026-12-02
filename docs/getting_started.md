@@ -37,11 +37,12 @@ $ sudo mkdir -p /var/lib/sabakan
 
 ### <a name="certs" />Prepare server certificate
 
-Create self-signed server certificate by using script and put it to `/etc/sabakan`:
+Create self-signed server certificate by using script and put it to `/etc/sabakan`.
+The script uses `cfssl` and `cfssljson`, which are installed by [aqua](https://aquaproj.github.io/):
 ```console
 $ sudo mkdir -p /etc/sabakan
 $ git clone github.com/cybozu-go/sabakan
-$ make setup-cfssl
+$ make setup-aqua
 $ cd e2e/certs && ./gencerts.sh
 $ cd ../..
 $ sudo cp e2e/output/certs/server.crt /etc/sabakan/server.crt

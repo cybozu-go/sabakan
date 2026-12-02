@@ -3,18 +3,16 @@
 GOPROXY ?= https://golang.flatt.tech
 export GOPROXY
 
+# Run tools managed by aqua with $(AQUA_EXEC).
+# etcd run by go test is found via $(AQUA_BIN).
+AQUA_EXEC = aqua exec --
+AQUA_BIN = $(shell aqua root-dir)/bin
+
 # configuration variables
-ETCD_VERSION = 3.6.13
-ETCD_SHA256SUM = b4928654aed84d90952620c7144555e4186d795e1e7414e65fe0cf6265fd0465
 GO_FILES=$(shell find -name '*.go' -not -name '*_test.go')
 BUILT_TARGET=sabakan sabactl sabakan-cryptsetup
 IMAGE ?= ghcr.io/cybozu-go/sabakan
 TAG ?= latest
-CFSSL_VER = 1.6.5
-CFSSL_SHA256SUM = ff4d3a1387ea3e1ee74f4bb8e5ffe9cbab5bee43c710333c206d14199543ebdf
-CFSSLJSON_SHA256SUM = 09fbcb7a3b3d6394936ea61eabff1e8a59a8ac3b528deeb14cf66cdbbe9a534f
-CFSSL = /usr/local/bin/cfssl
-CFSSLJSON = /usr/local/bin/cfssljson
 E2E_OUTPUT=./e2e/output
 
 .PHONY: all
@@ -37,39 +35,34 @@ check-generated:
 
 .PHONY: lint
 lint:
-	go tool golangci-lint run
+	$(AQUA_EXEC) golangci-lint run
 
 .PHONY: fmt
 fmt:
-	go tool golangci-lint fmt
+	$(AQUA_EXEC) golangci-lint fmt
 
 .PHONY: test
-test:
-	go test -race -v ./...
+test: test-tools
+	PATH=$(AQUA_BIN):$$PATH go test -race -v ./...
 
 .PHONY: e2e
-e2e: build
+e2e: build test-tools
 	cd e2e/certs && ./gencerts.sh
-	RUN_E2E=1 go test -v -count=1 ./e2e
+	RUN_E2E=1 PATH=$(AQUA_BIN):$$PATH go test -v -count=1 ./e2e
 
 .PHONY: clean
 clean:
 	rm -f $(BUILT_TARGET)
 	rm -rf $(E2E_OUTPUT)
 
-.PHONY: test-tools
-test-tools: etcd
+.PHONY: setup-aqua
+setup-aqua:
+	aqua policy allow ./aqua-policy.yaml
+	aqua i -l
 
-.PHONY: etcd
-etcd:
-	if ! which etcd >/dev/null; then \
-		curl -L https://github.com/etcd-io/etcd/releases/download/v${ETCD_VERSION}/etcd-v${ETCD_VERSION}-linux-amd64.tar.gz -o /tmp/etcd-v${ETCD_VERSION}-linux-amd64.tar.gz && \
-		echo "${ETCD_SHA256SUM} /tmp/etcd-v${ETCD_VERSION}-linux-amd64.tar.gz" | sha256sum -c - && \
-		mkdir -p /tmp/etcd && \
-		tar xzvf /tmp/etcd-v${ETCD_VERSION}-linux-amd64.tar.gz -C /tmp/etcd --strip-components=1 && \
-		$(SUDO) mv /tmp/etcd/etcd /usr/local/bin/ && \
-		rm -rf /tmp/etcd-v${ETCD_VERSION}-linux-amd64.tar.gz /tmp/etcd; \
-	fi
+.PHONY: test-tools
+test-tools:
+	aqua i -t test
 
 .PHONY: docker-build
 docker-build: build
@@ -77,13 +70,3 @@ docker-build: build
 	cp ./sabakan ./sabactl ./sabakan-cryptsetup ./docker
 	docker build --no-cache -t $(IMAGE):$(TAG) ./docker
 	rm ./docker/sabactl ./docker/sabakan ./docker/sabakan-cryptsetup ./docker/LICENSE
-
-.PHONY: setup-cfssl
-setup-cfssl:
-	if ! [ -f $(CFSSL) -a -f $(CFSSLJSON) ]; then \
-		curl -sSLf -o cfssl https://github.com/cloudflare/cfssl/releases/download/v$(CFSSL_VER)/cfssl_$(CFSSL_VER)_linux_amd64 && \
-		curl -sSLf -o cfssljson https://github.com/cloudflare/cfssl/releases/download/v$(CFSSL_VER)/cfssljson_$(CFSSL_VER)_linux_amd64 && \
-		printf "${CFSSL_SHA256SUM} cfssl\n${CFSSLJSON_SHA256SUM} cfssljson" | sha256sum -c - && \
-		chmod +x cfssl cfssljson && \
-		$(SUDO) mv cfssl cfssljson /usr/local/bin/; \
-	fi

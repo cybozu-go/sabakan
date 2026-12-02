@@ -107,9 +107,9 @@ Run sabakan with docker
 # create directory to store OS images
 $ sudo mkdir -p /var/lib/sabakan
 
-# create server certificate
+# create server certificate (cfssl is installed by aqua: https://aquaproj.github.io/)
 $ sudo mkdir -p /etc/sabakan
-$ make setup-cfssl
+$ make setup-aqua
 $ cd e2e/certs && ./gencerts.sh
 $ cd ../..
 $ sudo cp e2e/output/certs/server.crt /etc/sabakan/server.crt
