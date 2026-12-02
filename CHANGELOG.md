@@ -5,6 +5,12 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-03
+
+### Added
+
+- Let environment variables set the default sabactl servers in [#315](https://github.com/cybozu-go/sabakan/pull/315)
+
 ### Changed
 
 - Introduce aqua for development and test tool management in [#318](https://github.com/cybozu-go/sabakan/pull/318)
@@ -420,7 +426,8 @@ No changes.  Only for updating Docker base image.
 
 See [CHANGELOG-0](./CHANGELOG-0.md).
 
-[Unreleased]: https://github.com/cybozu-go/sabakan/compare/v3.1.13...HEAD
+[Unreleased]: https://github.com/cybozu-go/sabakan/compare/v3.2.0...HEAD
+[3.2.0]: https://github.com/cybozu-go/sabakan/compare/v3.1.13...v3.2.0
 [3.1.13]: https://github.com/cybozu-go/sabakan/compare/v3.1.12...v3.1.13
 [3.1.12]: https://github.com/cybozu-go/sabakan/compare/v3.1.11...v3.1.12
 [3.1.11]: https://github.com/cybozu-go/sabakan/compare/v3.1.10...v3.1.11
