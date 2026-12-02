@@ -1,11 +1,9 @@
 package cmd
 
 import (
-	"context"
 	"encoding/json"
 	"os"
 
-	"github.com/cybozu-go/well"
 	"github.com/spf13/cobra"
 
 	"github.com/cybozu-go/sabakan/v3/client"
@@ -33,25 +31,22 @@ If ID is given, this command outputs the ignition template in JSON format.`,
 
 	RunE: func(cmd *cobra.Command, args []string) error {
 		role := args[0]
-		well.Go(func(ctx context.Context) error {
-			if len(args) == 1 {
-				ids, err := httpApi.IgnitionsListIDs(ctx, role)
-				if err != nil {
-					return err
-				}
-				return json.NewEncoder(cmd.OutOrStdout()).Encode(ids)
-			}
-
-			tmpl, err := httpApi.IgnitionsGet(ctx, role, args[1])
+		ctx := cmd.Context()
+		if len(args) == 1 {
+			ids, err := httpApi.IgnitionsListIDs(ctx, role)
 			if err != nil {
 				return err
 			}
-			enc := json.NewEncoder(cmd.OutOrStdout())
-			enc.SetIndent("", "  ")
-			return enc.Encode(tmpl)
-		})
-		well.Stop()
-		return well.Wait()
+			return json.NewEncoder(cmd.OutOrStdout()).Encode(ids)
+		}
+
+		tmpl, err := httpApi.IgnitionsGet(ctx, role, args[1])
+		if err != nil {
+			return err
+		}
+		enc := json.NewEncoder(cmd.OutOrStdout())
+		enc.SetIndent("", "  ")
+		return enc.Encode(tmpl)
 	},
 }
 
@@ -116,11 +111,7 @@ If not, FILENAME should be a YAML file like this:
 			}
 		}
 
-		well.Go(func(ctx context.Context) error {
-			return httpApi.IgnitionsSet(ctx, role, id, tmpl)
-		})
-		well.Stop()
-		return well.Wait()
+		return httpApi.IgnitionsSet(cmd.Context(), role, id, tmpl)
 	},
 }
 
@@ -132,11 +123,7 @@ var ignitionsDeleteCmd = &cobra.Command{
 
 	RunE: func(cmd *cobra.Command, args []string) error {
 		role, id := args[0], args[1]
-		well.Go(func(ctx context.Context) error {
-			return httpApi.IgnitionsDelete(ctx, role, id)
-		})
-		well.Stop()
-		return well.Wait()
+		return httpApi.IgnitionsDelete(cmd.Context(), role, id)
 	},
 }
 

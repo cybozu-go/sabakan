@@ -2,7 +2,6 @@ package mtest
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -12,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cybozu-go/well"
 	. "github.com/onsi/gomega"
 	"golang.org/x/crypto/ssh"
+	"golang.org/x/sync/errgroup"
 )
 
 const (
@@ -116,11 +115,10 @@ func parsePrivateKey(keyPath string) (ssh.Signer, error) {
 }
 
 func loadImage(path string) error {
-	env := well.NewEnvironment(context.Background())
+	var eg errgroup.Group
 	for _, host := range []string{host1, host2, host3} {
-		host2 := host
-		env.Go(func(ctx context.Context) error {
-			sess, err := sshClients[host2].client.NewSession()
+		eg.Go(func() error {
+			sess, err := sshClients[host].client.NewSession()
 			if err != nil {
 				return err
 			}
@@ -131,16 +129,14 @@ func loadImage(path string) error {
 			return sess.Run("docker load -i " + path)
 		})
 	}
-	env.Stop()
-	return env.Wait()
+	return eg.Wait()
 }
 
 func installTools(image string) error {
-	env := well.NewEnvironment(context.Background())
+	var eg errgroup.Group
 	for _, host := range []string{host1, host2, host3} {
-		host2 := host
-		env.Go(func(ctx context.Context) error {
-			sess, err := sshClients[host2].client.NewSession()
+		eg.Go(func() error {
+			sess, err := sshClients[host].client.NewSession()
 			if err != nil {
 				return err
 			}
@@ -148,16 +144,14 @@ func installTools(image string) error {
 			return sess.Run("docker run --rm -u root:root --entrypoint /usr/local/sabakan/install-tools --mount type=bind,src=/opt/bin,target=/host/usr/local/bin " + image)
 		})
 	}
-	env.Stop()
-	return env.Wait()
+	return eg.Wait()
 }
 
 func stopEtcd() error {
-	env := well.NewEnvironment(context.Background())
+	var eg errgroup.Group
 	for _, host := range []string{host1, host2, host3} {
-		host2 := host
-		env.Go(func(ctx context.Context) error {
-			sess, err := sshClients[host2].client.NewSession()
+		eg.Go(func() error {
+			sess, err := sshClients[host].client.NewSession()
 			if err != nil {
 				return err
 			}
@@ -165,16 +159,14 @@ func stopEtcd() error {
 			return sess.Run("sudo systemctl stop my-etcd.service; sudo rm -rf /home/cybozu/default.etcd")
 		})
 	}
-	env.Stop()
-	return env.Wait()
+	return eg.Wait()
 }
 
 func runEtcd() error {
-	env := well.NewEnvironment(context.Background())
+	var eg errgroup.Group
 	for _, host := range []string{host1, host2, host3} {
-		host2 := host
-		env.Go(func(ctx context.Context) error {
-			sess, err := sshClients[host2].client.NewSession()
+		eg.Go(func() error {
+			sess, err := sshClients[host].client.NewSession()
 			if err != nil {
 				return err
 			}
@@ -182,16 +174,14 @@ func runEtcd() error {
 			return sess.Run("sudo systemd-run --unit=my-etcd.service /opt/bin/etcd --listen-client-urls=http://0.0.0.0:2379 --advertise-client-urls=http://localhost:2379 --data-dir /home/cybozu/default.etcd")
 		})
 	}
-	env.Stop()
-	return env.Wait()
+	return eg.Wait()
 }
 
 func stopSabakan() error {
-	env := well.NewEnvironment(context.Background())
+	var eg errgroup.Group
 	for _, host := range []string{host1, host2, host3} {
-		host2 := host
-		env.Go(func(ctx context.Context) error {
-			sess, err := sshClients[host2].client.NewSession()
+		eg.Go(func() error {
+			sess, err := sshClients[host].client.NewSession()
 			if err != nil {
 				return err
 			}
@@ -199,16 +189,14 @@ func stopSabakan() error {
 			return sess.Run("sudo systemctl reset-failed sabakan.service; sudo systemctl stop sabakan.service; sudo rm -rf /var/lib/sabakan")
 		})
 	}
-	env.Stop()
-	return env.Wait()
+	return eg.Wait()
 }
 
 func runSabakan(image string) error {
-	env := well.NewEnvironment(context.Background())
+	var eg errgroup.Group
 	for _, host := range []string{host1, host2, host3} {
-		host2 := host
-		env.Go(func(ctx context.Context) error {
-			sess, err := sshClients[host2].client.NewSession()
+		eg.Go(func() error {
+			sess, err := sshClients[host].client.NewSession()
 			if err != nil {
 				return err
 			}
@@ -216,8 +204,7 @@ func runSabakan(image string) error {
 			return sess.Run("sudo mkdir -p /var/lib/sabakan && sudo systemd-run --unit=sabakan.service docker run --rm --read-only --cap-drop ALL --cap-add NET_BIND_SERVICE --network host --name sabakan --mount type=bind,source=/var/lib/sabakan,target=/var/lib/sabakan --mount type=bind,source=/etc/sabakan,target=/etc/sabakan --mount type=bind,source=/etc/sabakan.yml,target=/etc/sabakan.yml " + image + " -config-file /etc/sabakan.yml")
 		})
 	}
-	env.Stop()
-	return env.Wait()
+	return eg.Wait()
 }
 
 func execAt(host string, args ...string) (stdout, stderr []byte, e error) {

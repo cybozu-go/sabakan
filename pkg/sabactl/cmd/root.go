@@ -1,13 +1,15 @@
 package cmd
 
 import (
+	"context"
 	"crypto/tls"
 	"fmt"
 	"net/http"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 
-	"github.com/cybozu-go/well"
 	"github.com/spf13/cobra"
 
 	"github.com/cybozu-go/sabakan/v3"
@@ -65,11 +67,7 @@ var rootCmd = &cobra.Command{
 		// without this, each subcommand's RunE would display usage text.
 		cmd.SilenceUsage = true
 
-		err := well.LogConfig{}.Apply()
-		if err != nil {
-			return err
-		}
-
+		var err error
 		httpApi, err = client.NewClient(flagServer, &http.Client{})
 		if err != nil {
 			return err
@@ -91,7 +89,9 @@ var rootCmd = &cobra.Command{
 
 // Execute executes sabactl
 func Execute() {
-	err := rootCmd.Execute()
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	err := rootCmd.ExecuteContext(ctx)
+	stop()
 	if err == nil {
 		return
 	}

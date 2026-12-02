@@ -1,11 +1,9 @@
 package cmd
 
 import (
-	"context"
 	"encoding/json"
 	"os"
 
-	"github.com/cybozu-go/well"
 	"github.com/spf13/cobra"
 )
 
@@ -24,17 +22,13 @@ var imagesIndexCmd = &cobra.Command{
 	Long:  `Get registered images from sabakan.`,
 
 	RunE: func(cmd *cobra.Command, args []string) error {
-		well.Go(func(ctx context.Context) error {
-			index, err := httpApi.ImagesIndex(ctx, imagesOS)
-			if err != nil {
-				return err
-			}
-			e := json.NewEncoder(cmd.OutOrStdout())
-			e.SetIndent("", "  ")
-			return e.Encode(index)
-		})
-		well.Stop()
-		return well.Wait()
+		index, err := httpApi.ImagesIndex(cmd.Context(), imagesOS)
+		if err != nil {
+			return err
+		}
+		e := json.NewEncoder(cmd.OutOrStdout())
+		e.SetIndent("", "  ")
+		return e.Encode(index)
 	},
 }
 
@@ -65,11 +59,7 @@ var imagesUploadCmd = &cobra.Command{
 		}
 		defer initrd.Close()
 
-		well.Go(func(ctx context.Context) error {
-			return httpApi.ImagesUpload(ctx, imagesOS, id, kernel, kernelInfo.Size(), initrd, initrdInfo.Size())
-		})
-		well.Stop()
-		return well.Wait()
+		return httpApi.ImagesUpload(cmd.Context(), imagesOS, id, kernel, kernelInfo.Size(), initrd, initrdInfo.Size())
 	},
 }
 
@@ -81,11 +71,7 @@ var imagesDeleteCmd = &cobra.Command{
 
 	RunE: func(cmd *cobra.Command, args []string) error {
 		id := args[0]
-		well.Go(func(ctx context.Context) error {
-			return httpApi.ImagesDelete(ctx, imagesOS, id)
-		})
-		well.Stop()
-		return well.Wait()
+		return httpApi.ImagesDelete(cmd.Context(), imagesOS, id)
 	},
 }
 

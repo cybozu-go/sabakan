@@ -2,14 +2,12 @@ package cmd
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
 	"time"
 
-	"github.com/cybozu-go/well"
 	"github.com/spf13/cobra"
 
 	"github.com/cybozu-go/sabakan/v3"
@@ -96,15 +94,11 @@ are retrieved.`,
 				until = t.Add(24 * time.Hour)
 			}
 		}
-		well.Go(func(ctx context.Context) error {
-			w := cmd.OutOrStdout()
-			if !logsJSON {
-				w = &logPrinter{w: w}
-			}
-			return httpApi.LogsGet(ctx, since, until, w)
-		})
-		well.Stop()
-		return well.Wait()
+		w := cmd.OutOrStdout()
+		if !logsJSON {
+			w = &logPrinter{w: w}
+		}
+		return httpApi.LogsGet(cmd.Context(), since, until, w)
 	},
 }
 

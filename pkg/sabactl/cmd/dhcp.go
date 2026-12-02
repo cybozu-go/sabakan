@@ -1,11 +1,9 @@
 package cmd
 
 import (
-	"context"
 	"encoding/json"
 	"os"
 
-	"github.com/cybozu-go/well"
 	"github.com/spf13/cobra"
 
 	"github.com/cybozu-go/sabakan/v3"
@@ -26,17 +24,13 @@ var dhcpGetCmd = &cobra.Command{
 	Long:  `Dump current DHCP configuration in sabakan.`,
 
 	RunE: func(cmd *cobra.Command, args []string) error {
-		well.Go(func(ctx context.Context) error {
-			conf, err := httpApi.DHCPConfigGet(ctx)
-			if err != nil {
-				return err
-			}
-			e := json.NewEncoder(cmd.OutOrStdout())
-			e.SetIndent("", "  ")
-			return e.Encode(conf)
-		})
-		well.Stop()
-		return well.Wait()
+		conf, err := httpApi.DHCPConfigGet(cmd.Context())
+		if err != nil {
+			return err
+		}
+		e := json.NewEncoder(cmd.OutOrStdout())
+		e.SetIndent("", "  ")
+		return e.Encode(conf)
 	},
 }
 
@@ -58,11 +52,7 @@ var dhcpSetCmd = &cobra.Command{
 			return err
 		}
 
-		well.Go(func(ctx context.Context) error {
-			return httpApi.DHCPConfigSet(ctx, &conf)
-		})
-		well.Stop()
-		return well.Wait()
+		return httpApi.DHCPConfigSet(cmd.Context(), &conf)
 	},
 }
 
