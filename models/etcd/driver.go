@@ -7,7 +7,9 @@ import (
 	"net/url"
 	"path"
 	"sync/atomic"
+	"time"
 
+	"github.com/cybozu-go/log"
 	"github.com/cybozu-go/well"
 	clientv3 "go.etcd.io/etcd/client/v3"
 
@@ -16,7 +18,7 @@ import (
 
 type driver struct {
 	client       *clientv3.Client
-	httpclient   *well.HTTPClient
+	httpclient   *http.Client
 	dataDir      string
 	advertiseURL *url.URL
 	mi           *machinesIndex
@@ -27,10 +29,8 @@ type driver struct {
 // NewModel returns sabakan.Model
 func NewModel(client *clientv3.Client, dataDir string, advertiseURL *url.URL) sabakan.Model {
 	d := &driver{
-		client: client,
-		httpclient: &well.HTTPClient{
-			Client: &http.Client{},
-		},
+		client:       client,
+		httpclient:   &http.Client{},
 		dataDir:      dataDir,
 		advertiseURL: advertiseURL,
 		mi:           newMachinesIndex(),
@@ -58,13 +58,24 @@ func (d *driver) myURL(p ...string) string {
 }
 
 func (d *driver) pullURL(ctx context.Context, u string) (*http.Response, error) {
-	req, err := http.NewRequest("GET", u, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return nil, err
 	}
 
-	req = req.WithContext(ctx)
-	return d.httpclient.Do(req)
+	start := time.Now()
+	resp, err := d.httpclient.Do(req)
+	if err != nil {
+		log.Error("failed to pull URL", map[string]any{
+			log.FnType:         "http",
+			log.FnResponseTime: time.Since(start).Seconds(),
+			log.FnHTTPMethod:   req.Method,
+			log.FnURL:          req.URL.String(),
+			log.FnStartAt:      start,
+			log.FnError:        err.Error(),
+		})
+	}
+	return resp, err
 }
 
 // EventPool is a pool of events.

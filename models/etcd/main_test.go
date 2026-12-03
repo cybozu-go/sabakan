@@ -11,7 +11,6 @@ import (
 
 	"github.com/cybozu-go/etcdutil"
 	"github.com/cybozu-go/log"
-	"github.com/cybozu-go/well"
 	clientv3 "go.etcd.io/etcd/client/v3"
 
 	"github.com/cybozu-go/sabakan/v3"
@@ -70,10 +69,8 @@ func testNewDriver(t *testing.T) (*driver, <-chan struct{}) {
 		t.Fatal(err)
 	}
 	d := &driver{
-		client: client,
-		httpclient: &well.HTTPClient{
-			Client: &http.Client{},
-		},
+		client:       client,
+		httpclient:   &http.Client{},
 		mi:           newMachinesIndex(),
 		advertiseURL: u,
 	}
