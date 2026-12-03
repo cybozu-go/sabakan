@@ -1,37 +1,86 @@
 name: release
 on:
   push:
-    tags:
-      - 'v*'
-env:
-  tag: ${GITHUB_REF#refs/tags/v}
-  prerelease: ${{ contains(github.ref, '-') }}
+    branches:
+      - 'main'
+    paths:
+      - 'VERSION'
+permissions:
+  contents: read
+# Run releases one by one, and keep every pending run instead of cancelling it.
+concurrency:
+  group: release
+  cancel-in-progress: false
+  queue: max
 jobs:
-  release-image:
-    name: Release Sabakan Image
+  # A single job, so that re-running a failed job always runs "Check version" again.
+  release:
+    name: Release
     runs-on: ubuntu-24.04
     permissions:
-      contents: read
+      contents: write
       packages: write
       id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          # Do not leave the token, which can write contents, on disk during the build.
+          persist-credentials: false
+
+      - name: Check version
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          version=$(cat VERSION)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error file=VERSION::Invalid version: '${version}'"
+            exit 1
+          fi
+          git check-ref-format "refs/tags/v${version}"
+
+          echo "tag=${version}" >> "$GITHUB_ENV"
+          echo "prerelease=$([[ "$version" == *-* ]] && echo true || echo false)" >> "$GITHUB_ENV"
+
+          if gh release view "v${version}" > /dev/null 2>&1; then
+            echo "Release v${version} already exists. Skipping."
+            echo "release_required=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          tags=$(git ls-remote --tags origin "refs/tags/v${version}")
+          if [[ -n "$tags" ]]; then
+            echo "::error::Tag v${version} exists without a GitHub release. Handle it manually."
+            exit 1
+          fi
+          # Refuse to release an old version, e.g. when a failed run is re-run after a newer version is released.
+          git fetch --quiet --depth=1 origin main
+          main_version=$(git show FETCH_HEAD:VERSION)
+          if [[ "$version" != "$main_version" ]]; then
+            echo "::error::Version ${version} is not the current version ${main_version} on main."
+            exit 1
+          fi
+          echo "release_required=true" >> "$GITHUB_OUTPUT"
 
       - name: Setup golang
+        if: steps.check.outputs.release_required == 'true'
         uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version-file: go.mod
 
       - name: Setup Takumi Guard
+        if: steps.check.outputs.release_required == 'true'
         uses: flatt-security/setup-takumi-guard-golang@1c8aa7498f7f635fbd6ad6a0f436d03092b3502d # v1.1.0
         with:
           bot-id: '${{ vars.TAKUMI_GUARD_BOT_ID }}'
 
       - name: Build image
+        if: steps.check.outputs.release_required == 'true'
         run: make docker-build
 
       - name: Login to GitHub Container Registry
+        if: steps.check.outputs.release_required == 'true'
         uses: docker/login-action@650006c6eb7dba73a995cc03b0b2d7f5ca915bee # v4.2.0
         with:
           registry: ghcr.io
@@ -39,6 +88,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push container image
+        if: steps.check.outputs.release_required == 'true'
         run: |
           echo "pushing Sabakan image ..."
           docker tag ghcr.io/cybozu-go/sabakan:latest ghcr.io/cybozu-go/sabakan:${{ env.tag }}
@@ -51,16 +101,8 @@ jobs:
           docker tag ghcr.io/cybozu-go/sabakan:latest ghcr.io/cybozu-go/sabakan:$BRANCH
           docker push ghcr.io/cybozu-go/sabakan:$BRANCH
 
-  release-github:
-    name: Release GitHub
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-
       - name: Create GitHub release
+        if: steps.check.outputs.release_required == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -68,4 +110,5 @@ jobs:
           if ${{ env.prerelease }}; then PRERELEASE_FLAG=-p; fi
           gh release create $VERSION $PRERELEASE_FLAG \
             -t "Release $VERSION"  \
-            -n "See [CHANGELOG.md](./CHANGELOG.md) for details."
+            --target "$GITHUB_SHA" \
+            --generate-notes
