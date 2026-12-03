@@ -39,6 +39,8 @@ jobs:
             echo "::error file=VERSION::Invalid version: '${version}'"
             exit 1
           fi
+          git check-ref-format "refs/tags/v${version}"
+
           echo "tag=${version}" >> "$GITHUB_ENV"
           echo "prerelease=$([[ "$version" == *-* ]] && echo true || echo false)" >> "$GITHUB_ENV"
 
