@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -9,7 +8,6 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/cybozu-go/well"
 	"github.com/spf13/cobra"
 
 	"github.com/cybozu-go/sabakan/v3"
@@ -41,30 +39,26 @@ var machinesGetCmd = &cobra.Command{
 		for k, v := range machinesGetParams {
 			params[k] = *v
 		}
-		well.Go(func(ctx context.Context) error {
-			ms, err := httpApi.MachinesGet(ctx, params)
-			if err != nil {
-				return err
-			}
-			if machinesGetOutput == "simple" {
-				w := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 1, 1, ' ', 0)
-				_, _ = w.Write([]byte("Serial\tRack\tRole\tState\tIPv4\tBMC\n"))
-				for _, m := range ms {
-					if len(m.Spec.IPv4) > 0 {
-						fmt.Fprintf(w, "%v\t%v\t%v\t%v\t%v\t%v\t\n", m.Spec.Serial, m.Spec.Rack, m.Spec.Role, m.Status.State, m.Spec.IPv4[0], m.Spec.BMC.Type)
-					} else {
-						fmt.Fprintf(w, "%v\t%v\t%v\t%v\t%v\t%v\t\n", m.Spec.Serial, m.Spec.Rack, m.Spec.Role, m.Status.State, m.Spec.IPv6[0], m.Spec.BMC.Type)
-					}
+		ms, err := httpApi.MachinesGet(cmd.Context(), params)
+		if err != nil {
+			return err
+		}
+		if machinesGetOutput == "simple" {
+			w := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 1, 1, ' ', 0)
+			_, _ = w.Write([]byte("Serial\tRack\tRole\tState\tIPv4\tBMC\n"))
+			for _, m := range ms {
+				if len(m.Spec.IPv4) > 0 {
+					fmt.Fprintf(w, "%v\t%v\t%v\t%v\t%v\t%v\t\n", m.Spec.Serial, m.Spec.Rack, m.Spec.Role, m.Status.State, m.Spec.IPv4[0], m.Spec.BMC.Type)
+				} else {
+					fmt.Fprintf(w, "%v\t%v\t%v\t%v\t%v\t%v\t\n", m.Spec.Serial, m.Spec.Rack, m.Spec.Role, m.Status.State, m.Spec.IPv6[0], m.Spec.BMC.Type)
 				}
-				return w.Flush()
-			} else {
-				e := json.NewEncoder(cmd.OutOrStdout())
-				e.SetIndent("", "  ")
-				return e.Encode(ms)
 			}
-		})
-		well.Stop()
-		return well.Wait()
+			return w.Flush()
+		} else {
+			e := json.NewEncoder(cmd.OutOrStdout())
+			e.SetIndent("", "  ")
+			return e.Encode(ms)
+		}
 	},
 }
 
@@ -74,22 +68,18 @@ var machinesCreateCmd = &cobra.Command{
 	Long:  `Create a new machines to sabakan.`,
 
 	RunE: func(cmd *cobra.Command, args []string) error {
-		well.Go(func(ctx context.Context) error {
-			f, err := os.Open(machinesCreateFile)
-			if err != nil {
-				return err
-			}
-			defer f.Close()
+		f, err := os.Open(machinesCreateFile)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
 
-			var specs []*sabakan.MachineSpec
-			err = json.NewDecoder(f).Decode(&specs)
-			if err != nil {
-				return err
-			}
-			return httpApi.MachinesCreate(ctx, specs)
-		})
-		well.Stop()
-		return well.Wait()
+		var specs []*sabakan.MachineSpec
+		err = json.NewDecoder(f).Decode(&specs)
+		if err != nil {
+			return err
+		}
+		return httpApi.MachinesCreate(cmd.Context(), specs)
 	},
 }
 
@@ -101,11 +91,7 @@ var machinesRemoveCmd = &cobra.Command{
 
 	RunE: func(cmd *cobra.Command, args []string) error {
 		serial := args[0]
-		well.Go(func(ctx context.Context) error {
-			return httpApi.MachinesRemove(ctx, serial)
-		})
-		well.Stop()
-		return well.Wait()
+		return httpApi.MachinesRemove(cmd.Context(), serial)
 	},
 }
 
@@ -118,16 +104,12 @@ var machinesGetStateCmd = &cobra.Command{
 
 	RunE: func(cmd *cobra.Command, args []string) error {
 		serial := args[0]
-		well.Go(func(ctx context.Context) error {
-			state, err := httpApi.MachinesGetState(ctx, serial)
-			if err != nil {
-				return err
-			}
-			fmt.Fprintln(cmd.OutOrStdout(), state.String())
-			return nil
-		})
-		well.Stop()
-		return well.Wait()
+		state, err := httpApi.MachinesGetState(cmd.Context(), serial)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(cmd.OutOrStdout(), state.String())
+		return nil
 	},
 }
 
@@ -148,11 +130,7 @@ STATE can be one of:
 
 	RunE: func(cmd *cobra.Command, args []string) error {
 		serial, state := args[0], strings.ToLower(args[1])
-		well.Go(func(ctx context.Context) error {
-			return httpApi.MachinesSetState(ctx, serial, state)
-		})
-		well.Stop()
-		return well.Wait()
+		return httpApi.MachinesSetState(cmd.Context(), serial, state)
 	},
 }
 
@@ -164,11 +142,7 @@ var machinesSetLabelCmd = &cobra.Command{
 
 	RunE: func(cmd *cobra.Command, args []string) error {
 		serial, label, value := args[0], args[1], args[2]
-		well.Go(func(ctx context.Context) error {
-			return httpApi.MachinesSetLabel(ctx, serial, label, value)
-		})
-		well.Stop()
-		return well.Wait()
+		return httpApi.MachinesSetLabel(cmd.Context(), serial, label, value)
 	},
 }
 
@@ -180,11 +154,7 @@ var machinesRemoveLabelCmd = &cobra.Command{
 
 	RunE: func(cmd *cobra.Command, args []string) error {
 		serial, label := args[0], args[1]
-		well.Go(func(ctx context.Context) error {
-			return httpApi.MachinesRemoveLabel(ctx, serial, label)
-		})
-		well.Stop()
-		return well.Wait()
+		return httpApi.MachinesRemoveLabel(cmd.Context(), serial, label)
 	},
 }
 
@@ -200,11 +170,7 @@ var machinesSetRetireDateCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		well.Go(func(ctx context.Context) error {
-			return httpApi.MachinesSetRetireDate(ctx, serial, date)
-		})
-		well.Stop()
-		return well.Wait()
+		return httpApi.MachinesSetRetireDate(cmd.Context(), serial, date)
 	},
 }
 

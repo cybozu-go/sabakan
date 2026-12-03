@@ -1,10 +1,8 @@
 package cmd
 
 import (
-	"context"
 	"errors"
 
-	"github.com/cybozu-go/well"
 	"github.com/spf13/cobra"
 )
 
@@ -27,11 +25,7 @@ var cryptsDeleteCmd = &cobra.Command{
 		if !cryptsDeleteForce {
 			return errors.New("use --force explicitly")
 		}
-		well.Go(func(ctx context.Context) error {
-			return httpsApi.CryptsDelete(ctx, args[0])
-		})
-		well.Stop()
-		return well.Wait()
+		return httpsApi.CryptsDelete(cmd.Context(), args[0])
 	},
 }
 

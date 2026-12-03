@@ -1,10 +1,8 @@
 package cmd
 
 import (
-	"context"
 	"encoding/json"
 
-	"github.com/cybozu-go/well"
 	"github.com/spf13/cobra"
 )
 
@@ -23,17 +21,13 @@ var assetsIndexCmd = &cobra.Command{
 	Long:  `Get index of assets registered in sabakan.`,
 
 	RunE: func(cmd *cobra.Command, args []string) error {
-		well.Go(func(ctx context.Context) error {
-			index, err := httpApi.AssetsIndex(ctx)
-			if err != nil {
-				return err
-			}
-			e := json.NewEncoder(cmd.OutOrStdout())
-			e.SetIndent("", "  ")
-			return e.Encode(index)
-		})
-		well.Stop()
-		return well.Wait()
+		index, err := httpApi.AssetsIndex(cmd.Context())
+		if err != nil {
+			return err
+		}
+		e := json.NewEncoder(cmd.OutOrStdout())
+		e.SetIndent("", "  ")
+		return e.Encode(index)
 	},
 }
 
@@ -45,18 +39,14 @@ var assetsInfoCmd = &cobra.Command{
 
 	RunE: func(cmd *cobra.Command, args []string) error {
 		name := args[0]
-		well.Go(func(ctx context.Context) error {
-			info, err := httpApi.AssetsInfo(ctx, name)
-			if err != nil {
-				return err
-			}
+		info, err := httpApi.AssetsInfo(cmd.Context(), name)
+		if err != nil {
+			return err
+		}
 
-			e := json.NewEncoder(cmd.OutOrStdout())
-			e.SetIndent("", "  ")
-			return e.Encode(info)
-		})
-		well.Stop()
-		return well.Wait()
+		e := json.NewEncoder(cmd.OutOrStdout())
+		e.SetIndent("", "  ")
+		return e.Encode(info)
 	},
 }
 
@@ -68,18 +58,14 @@ var assetsUploadCmd = &cobra.Command{
 
 	RunE: func(cmd *cobra.Command, args []string) error {
 		name, path := args[0], args[1]
-		well.Go(func(ctx context.Context) error {
-			st, err := httpApi.AssetsUpload(ctx, name, path, assetsUploadMeta)
-			if err != nil {
-				return err
-			}
+		st, err := httpApi.AssetsUpload(cmd.Context(), name, path, assetsUploadMeta)
+		if err != nil {
+			return err
+		}
 
-			e := json.NewEncoder(cmd.OutOrStdout())
-			e.SetIndent("", "  ")
-			return e.Encode(st)
-		})
-		well.Stop()
-		return well.Wait()
+		e := json.NewEncoder(cmd.OutOrStdout())
+		e.SetIndent("", "  ")
+		return e.Encode(st)
 	},
 }
 
@@ -91,11 +77,7 @@ var assetsDeleteCmd = &cobra.Command{
 
 	RunE: func(cmd *cobra.Command, args []string) error {
 		name := args[0]
-		well.Go(func(ctx context.Context) error {
-			return httpApi.AssetsDelete(ctx, name)
-		})
-		well.Stop()
-		return well.Wait()
+		return httpApi.AssetsDelete(cmd.Context(), name)
 	},
 }
 

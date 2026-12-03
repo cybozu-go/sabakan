@@ -1,10 +1,8 @@
 package cmd
 
 import (
-	"context"
 	"fmt"
 
-	"github.com/cybozu-go/well"
 	"github.com/spf13/cobra"
 
 	"github.com/cybozu-go/sabakan/v3"
@@ -25,16 +23,12 @@ var kernelParamsGetCmd = &cobra.Command{
 	Long:  `Get current kernel parameters configured in sabakan.`,
 
 	RunE: func(cmd *cobra.Command, args []string) error {
-		well.Go(func(ctx context.Context) error {
-			params, err := httpApi.KernelParamsGet(ctx, kernelParamsOS)
-			if err != nil {
-				return err
-			}
-			fmt.Fprintln(cmd.OutOrStdout(), params)
-			return nil
-		})
-		well.Stop()
-		return well.Wait()
+		params, err := httpApi.KernelParamsGet(cmd.Context(), kernelParamsOS)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(cmd.OutOrStdout(), params)
+		return nil
 	},
 }
 
@@ -46,11 +40,7 @@ var kernelParamsSetCmd = &cobra.Command{
 
 	RunE: func(cmd *cobra.Command, args []string) error {
 		params := args[0]
-		well.Go(func(ctx context.Context) error {
-			return httpApi.KernelParamsSet(ctx, kernelParamsOS, sabakan.KernelParams(params))
-		})
-		well.Stop()
-		return well.Wait()
+		return httpApi.KernelParamsSet(cmd.Context(), kernelParamsOS, sabakan.KernelParams(params))
 	},
 }
 
