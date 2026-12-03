@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/cybozu-go/log"
-	"github.com/cybozu-go/well"
 	clientv3 "go.etcd.io/etcd/client/v3"
+	"golang.org/x/sync/errgroup"
 
 	"github.com/cybozu-go/sabakan/v3"
 )
@@ -96,28 +96,28 @@ func (d *driver) Run(ctx context.Context, ch chan<- struct{}) error {
 	imageIndexCh := make(chan struct{}, 1)
 	epCh := make(chan EventPool)
 
-	env := well.NewEnvironment(ctx)
+	g, ctx := errgroup.WithContext(ctx)
 
 	// stateless watcher and its consumer
-	env.Go(func(ctx context.Context) error {
+	g.Go(func() error {
 		return d.startStatelessWatcher(ctx, ch, imageIndexCh)
 	})
-	env.Go(func(ctx context.Context) error {
+	g.Go(func() error {
 		return d.startImageUpdater(ctx, imageIndexCh)
 	})
 
 	// stateful watcher and its consumer
-	env.Go(func(ctx context.Context) error {
+	g.Go(func() error {
 		return d.startStatefulWatcher(ctx, epCh)
 	})
-	env.Go(func(ctx context.Context) error {
+	g.Go(func() error {
 		return d.startAssetUpdater(ctx, epCh)
 	})
 
 	// log compaction
-	env.Go(d.logCompactor)
+	g.Go(func() error {
+		return d.logCompactor(ctx)
+	})
 
-	env.Stop()
-
-	return env.Wait()
+	return g.Wait()
 }

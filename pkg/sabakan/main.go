@@ -8,13 +8,14 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/cybozu-go/etcdutil"
 	"github.com/cybozu-go/log"
-	"github.com/cybozu-go/well"
 	"go.universe.tf/netboot/dhcp4"
 	"golang.org/x/sync/errgroup"
 	"sigs.k8s.io/yaml"
@@ -58,12 +59,16 @@ var (
 
 func main() {
 	flag.Parse()
-	_ = well.LogConfig{}.Apply()
+	log.DefaultLogger().SetFormatter(log.JSONFormat{})
 
-	well.Go(subMain)
-	well.Stop()
-	err := well.Wait()
-	if !well.IsSignaled(err) && err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	err := subMain(ctx)
+	if ctx.Err() != nil && errors.Is(err, context.Canceled) {
+		return
+	}
+	if err != nil {
 		log.ErrorExit(err)
 	}
 }
