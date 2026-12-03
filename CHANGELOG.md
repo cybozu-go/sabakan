@@ -5,6 +5,8 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+- Remove the dependency on github.com/cybozu-go/well in [#326](https://github.com/cybozu-go/sabakan/pull/326)
+
 ## [3.2.0] - 2026-12-03
 
 ### Added
