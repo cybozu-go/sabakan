@@ -27,7 +27,7 @@ func TestRenderError(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			w := httptest.NewRecorder()
-			ctx, id := withRequestID(t.Context())
+			ctx, id := withRequestID(t.Context(), "")
 			renderError(ctx, w, tc.err)
 			resp := w.Result()
 

@@ -38,16 +38,23 @@ func init() {
 	hostnameAtStartup, _ = os.Hostname()
 }
 
-// recorderWriter extends http.ReponseWrite to log the status code in WriteHeader().
-// The status code is used later for logging.
+// recorderWriter records the HTTP status code and response size
+// for access logging and API metrics.
 type recorderWriter struct {
 	http.ResponseWriter
-	statusCode int
+	statusCode   int
+	responseSize int64
 }
 
 func (w *recorderWriter) WriteHeader(statusCode int) {
 	w.statusCode = statusCode
 	w.ResponseWriter.WriteHeader(statusCode)
+}
+
+func (w *recorderWriter) Write(data []byte) (int, error) {
+	n, err := w.ResponseWriter.Write(data)
+	w.responseSize += int64(n)
+	return n, err
 }
 
 // Server is the sabakan server.
@@ -119,18 +126,15 @@ func NewServer(model sabakan.Model, ipxePath, cryptsetupPath string, advertiseUR
 
 // ServeHTTP implements http.Handler.ServeHTTP
 func (s Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	ctx, id := withRequestID(r.Context())
-	r = r.WithContext(ctx)
-	w.Header().Set(requestIDHeader, id)
-
-	w2 := &recorderWriter{ResponseWriter: w}
+	serve := s.serveHTTP
 	if s.TLSServer {
-		s.serveHTTPS(w2, r)
-	} else {
-		s.serveHTTP(w2, r)
+		serve = s.serveHTTPS
 	}
+
+	status := serveWithAccessLog(w, r, serve)
+
 	if s.Counter != nil {
-		s.Counter.Inc(w2.statusCode, r.URL.Path, r.Method)
+		s.Counter.Inc(status, r.URL.Path, r.Method)
 	}
 }
 

@@ -16,6 +16,7 @@ import (
 	"github.com/cybozu-go/log"
 	"github.com/cybozu-go/well"
 	"go.universe.tf/netboot/dhcp4"
+	"golang.org/x/sync/errgroup"
 	"sigs.k8s.io/yaml"
 
 	"github.com/cybozu-go/sabakan/v3"
@@ -156,9 +157,17 @@ func subMain(ctx context.Context) error {
 		}
 	}
 
-	env := well.NewEnvironment(ctx)
+	cryptsetupPath := findCryptSetup()
+	allowedIPs, err := parseAllowIPs(cfg.AllowIPs)
+	if err != nil {
+		return err
+	}
+
+	g, ctx := errgroup.WithContext(ctx)
+
+	// Model
 	ch := make(chan struct{})
-	env.Go(func(ctx context.Context) error {
+	g.Go(func() error {
 		return model.Run(ctx, ch)
 	})
 
@@ -166,69 +175,55 @@ func subMain(ctx context.Context) error {
 	<-ch
 
 	// DHCP
-	conn, err := dhcp4.NewConn(cfg.DHCPBind)
-	if err != nil {
-		return err
-	}
-	dhcpServer := dhcpd.Server{
-		Handler: dhcpd.DHCPHandler{Model: model, MyURL: advertiseURL},
-		Conn:    conn,
-	}
-	env.Go(dhcpServer.Serve)
+	g.Go(func() error {
+		conn, err := dhcp4.NewConn(cfg.DHCPBind)
+		if err != nil {
+			return err
+		}
+		dhcpServer := dhcpd.Server{
+			Handler: dhcpd.DHCPHandler{Model: model, MyURL: advertiseURL},
+			Conn:    conn,
+		}
+		return dhcpServer.Serve(ctx)
+	})
 
-	// Web
-	cryptsetupPath := findCryptSetup()
-	allowedIPs, err := parseAllowIPs(cfg.AllowIPs)
-	if err != nil {
-		return err
-	}
+	// HTTP
 	counter := metrics.NewCounter()
 	webServer := web.NewServer(model, cfg.IPXEPath, cryptsetupPath, advertiseURL, advertiseURLHTTPS, allowedIPs, cfg.Playground, counter, false)
-	s := &well.HTTPServer{
-		Server: &http.Server{
-			Addr:    cfg.ListenHTTP,
-			Handler: webServer,
-		},
-		ShutdownTimeout: 3 * time.Minute,
-		Env:             env,
+	s := &http.Server{
+		Addr:        cfg.ListenHTTP,
+		Handler:     webServer,
+		ReadTimeout: 30 * time.Second,
 	}
-	err = s.ListenAndServe()
-	if err != nil {
-		return err
-	}
+	startHTTPServer(g, ctx, s, s.ListenAndServe)
 
 	// HTTPS API
 	webServerHTTPS := web.NewServer(model, cfg.IPXEPath, cryptsetupPath, advertiseURL, advertiseURLHTTPS, allowedIPs, cfg.Playground, counter, true)
-	ss := &well.HTTPServer{
-		Server: &http.Server{
-			Addr:    cfg.ListenHTTPS,
-			Handler: webServerHTTPS,
-		},
-		ShutdownTimeout: 3 * time.Minute,
-		Env:             env,
+	ss := &http.Server{
+		Addr:        cfg.ListenHTTPS,
+		Handler:     webServerHTTPS,
+		ReadTimeout: 30 * time.Second,
 	}
-	err = ss.ListenAndServeTLS(cfg.ServerCertFile, cfg.ServerKeyFile)
-	if err != nil {
-		return err
-	}
+	startHTTPServer(g, ctx, ss, func() error {
+		return ss.ListenAndServeTLS(
+			cfg.ServerCertFile, cfg.ServerKeyFile,
+		)
+	})
 
 	// Metrics
 	collector := metrics.NewCollector(&model)
 	metricsHandler := metrics.GetHandler(collector)
 	mux := http.NewServeMux()
 	mux.Handle("/metrics", metricsHandler)
-	ms := &well.HTTPServer{
-		Server: &http.Server{
-			Addr:    cfg.ListenMetrics,
-			Handler: mux,
-		},
-	}
-	if err := ms.ListenAndServe(); err != nil {
-		return err
-	}
 
-	env.Stop()
-	return env.Wait()
+	ms := &http.Server{
+		Addr:        cfg.ListenMetrics,
+		Handler:     web.WithAccessLog(mux),
+		ReadTimeout: 30 * time.Second,
+	}
+	startHTTPServer(g, ctx, ms, ms.ListenAndServe)
+
+	return g.Wait()
 }
 
 func parseAllowIPs(ips []string) ([]*net.IPNet, error) {
@@ -244,4 +239,29 @@ func parseAllowIPs(ips []string) ([]*net.IPNet, error) {
 		nets[i] = ipnet
 	}
 	return nets, nil
+}
+
+func startHTTPServer(g *errgroup.Group, ctx context.Context, srv *http.Server, serve func() error) {
+	g.Go(func() error {
+		err := serve()
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	})
+
+	g.Go(func() error {
+		<-ctx.Done()
+
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+		defer cancel()
+
+		if err := srv.Shutdown(ctx); err != nil {
+			log.Warn("unclean HTTP shutdown", map[string]any{
+				log.FnError: err,
+			})
+			return err
+		}
+		return nil
+	})
 }

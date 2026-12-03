@@ -6,14 +6,13 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/cybozu-go/well"
 	"github.com/google/uuid"
 
 	"github.com/cybozu-go/sabakan/v3/models/mock"
 )
 
 func TestWithRequestID(t *testing.T) {
-	ctx, id := withRequestID(t.Context())
+	ctx, id := withRequestID(t.Context(), "")
 
 	u, err := uuid.Parse(id)
 	if err != nil {
@@ -26,52 +25,55 @@ func TestWithRequestID(t *testing.T) {
 		t.Fatal("unexpected request ID in context")
 	}
 
-	_, anotherID := withRequestID(t.Context())
+	_, anotherID := withRequestID(t.Context(), "")
 	if id == anotherID {
 		t.Fatal("duplicate request ID")
 	}
 }
 
-func TestReuseWellRequestID(t *testing.T) {
-	const want = "existing-request-id"
-
-	ctx := well.WithRequestID(t.Context(), want)
-	ctx, id := withRequestID(ctx)
-
-	if id != want {
-		t.Fatalf("want %q, got %q", want, id)
-	}
-	if requestIDFromContext(ctx) != want {
-		t.Fatal("unexpected request ID in context")
-	}
-}
-
 func TestRequestIDResponse(t *testing.T) {
-	s := newTestServer(mock.NewModel())
-	w := httptest.NewRecorder()
-	r := httptest.NewRequest(
-		http.MethodGet,
-		"/api/v1/state/no-such-machine",
-		nil,
-	)
+	for _, tc := range []struct {
+		name string
+		id   string
+	}{
+		{name: "generate"},
+		{name: "reuse", id: "existing-request-id"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newTestServer(mock.NewModel())
+			w := httptest.NewRecorder()
+			r := httptest.NewRequest(
+				http.MethodGet,
+				"/api/v1/state/no-such-machine",
+				nil,
+			)
 
-	s.ServeHTTP(w, r)
+			if tc.id != "" {
+				r.Header.Set("X-Cybozu-Request-ID", tc.id)
+			}
 
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("unexpected status: %d", w.Code)
-	}
+			s.ServeHTTP(w, r)
 
-	id := w.Header().Get(requestIDHeader)
-	if id == "" {
-		t.Fatal("missing request ID header")
-	}
+			if w.Code != http.StatusNotFound {
+				t.Fatalf("unexpected status: %d", w.Code)
+			}
 
-	var body map[string]any
-	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
-		t.Fatal(err)
-	}
+			id := w.Header().Get(requestIDHeader)
+			if id == "" {
+				t.Fatal("missing request ID header")
+			}
+			if tc.id != "" && id != tc.id {
+				t.Fatalf("want %q, got %q", tc.id, id)
+			}
 
-	if body["request_id"] != id {
-		t.Fatal("request ID header and body do not match")
+			var body map[string]any
+			if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+				t.Fatal(err)
+			}
+
+			if body["request_id"] != id {
+				t.Fatal("request ID header and body do not match")
+			}
+		})
 	}
 }
