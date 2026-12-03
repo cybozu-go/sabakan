@@ -11,7 +11,7 @@ import (
 func serveWithAccessLog(w http.ResponseWriter, r *http.Request, serve http.HandlerFunc) int {
 	start := time.Now()
 
-	ctx, id := withRequestID(r.Context())
+	ctx, id := withRequestID(r.Context(), r.Header.Get(incomingRequestIDHeader))
 	r = r.WithContext(ctx)
 	w.Header().Set(requestIDHeader, id)
 

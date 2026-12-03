@@ -6,12 +6,17 @@ import (
 	"github.com/google/uuid"
 )
 
-const requestIDHeader = "X-Request-ID"
+const (
+	requestIDHeader         = "X-Request-ID"
+	incomingRequestIDHeader = "X-Cybozu-Request-ID"
+)
 
 type requestIDKey struct{}
 
-func withRequestID(ctx context.Context) (context.Context, string) {
-	id := uuid.NewString()
+func withRequestID(ctx context.Context, id string) (context.Context, string) {
+	if id == "" {
+		id = uuid.NewString()
+	}
 	return context.WithValue(ctx, requestIDKey{}, id), id
 }
 
