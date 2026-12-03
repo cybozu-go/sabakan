@@ -1,0 +1,29 @@
+# aqua - Declarative CLI Version Manager
+# https://aquaproj.github.io/
+checksum:
+  enabled: true
+  require_checksum: true
+  supported_envs:
+  - darwin
+  - linux
+registries:
+  - type: standard
+    ref: v4.588.0
+  - name: local
+    type: local
+    path: registry.yaml
+packages:
+  # development tools
+  - name: golangci/golangci-lint@v2.12.2
+  # test tools (installed by `make test-tools`)
+  - name: cloudflare/cfssl/cfssl@v1.6.5
+    tags: [test]
+  - name: cloudflare/cfssl/cfssljson@v1.6.5
+    tags: [test]
+  - name: etcd-io/etcd@v3.6.13
+    tags: [test]
+  # mtest tools
+  # The latest ct is v0.9.4, but it is not distributed as a pre-built binary.
+  - name: flatcar/container-linux-config-transpiler@v0.9.3
+    registry: local
+    tags: [mtest]

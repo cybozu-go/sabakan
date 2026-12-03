@@ -5,6 +5,13 @@ TARGET=$1
 . $(dirname $0)/env
 : ${INSTANCE_NAME:?}
 
+# aqua installed on the GCE instance.
+# The aqua version is the same as GitHub Actions.
+AQUA_INSTALLER_COMMIT=611554c6f0137ba41c8dd15aca8bee82504ea461 # v4.1.1
+AQUA_INSTALLER_SHA256=c0acde4802a1edd8b8201fd4cc1f0e52700cd4feb875f9c9793381b5b0ca2065
+AQUA_VERSION=$(sed -n 's/^ *aqua_version: *//p' $(dirname $0)/../.github/actions/aqua/action.yaml)
+: ${AQUA_VERSION:?}
+
 # Create GCE instance
 $GCLOUD compute instances delete ${INSTANCE_NAME} --zone ${ZONE} || true
 $GCLOUD compute instances create ${INSTANCE_NAME} \
@@ -47,15 +54,26 @@ export GOPROXY
 NETRC=/home/cybozu/.netrc
 export NETRC
 
+# Install aqua to manage CLI tools such as cfssl.
+# Set AQUA_ROOT_DIR explicitly so that aqua-installer, PATH, and the allowed policy
+# use the same directory regardless of the environment given by sudo.
+AQUA_ROOT_DIR=\$HOME/.local/share/aquaproj-aqua
+export AQUA_ROOT_DIR
+curl -sSfL -o /tmp/aqua-installer https://raw.githubusercontent.com/aquaproj/aqua-installer/${AQUA_INSTALLER_COMMIT}/aqua-installer
+echo "${AQUA_INSTALLER_SHA256}  /tmp/aqua-installer" | sha256sum -c -
+chmod +x /tmp/aqua-installer
+/tmp/aqua-installer -v ${AQUA_VERSION}
+PATH=\$AQUA_ROOT_DIR/bin:\$PATH
+export PATH
+
 git clone https://github.com/${GITHUB_REPOSITORY} \
     \$HOME/go/src/github.com/${GITHUB_REPOSITORY}
 cd \$HOME/go/src/github.com/${GITHUB_REPOSITORY}
 git checkout -qf ${GITHUB_SHA}
 
 cd mtest
-cp /assets/etcd-*.tar.gz .
 cp /assets/ubuntu-*.img .
-make SUDO="sudo" setup
+make setup
 make placemat
 sleep 3
 exec make test TARGET="${TARGET}"

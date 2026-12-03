@@ -1,5 +1,8 @@
 # Makefile for integration testing using ginkgo
 
+# Run tools managed by aqua with $(AQUA_EXEC).
+AQUA_EXEC = aqua exec --
+
 # configuration variables
 BRIDGE_ADDRESS = 10.0.0.1
 HOST1 = 10.0.0.101
@@ -8,24 +11,16 @@ HOST3 = 10.0.0.103
 WORKER1 = 10.0.0.104
 WORKER2 = 10.0.0.105
 PLACEMAT = /usr/bin/placemat2
-GINKGO = $(GOPATH)/bin/ginkgo
-ETCD_VERSION = 3.6.9
-ETCD_SHA256SUM = 633136f13fcadac52e5c0ddcb97912643af6fcb9cb362e75774d0f96f7666396
 PLACEMAT_DATADIR = /var/scratch/placemat
 COREOS_VERSION := 4459.2.4
 COREOS_IMAGE_SHA512SUM := c53e24f5bcf0fa10b4ecf50942267d34ee8c05657eb1750fb031fde541395043829818418905c8c63cf5d335dd592d06bc2478f768819a051dad1c4e41fbe94c
 COREOS_KERNEL_SHA512SUM := d95d658bb11ab4a5593d8cba5d6cdd6dcf9e7dcf58ed4ad6b6ec9aedaee3420a6eb64cd0672ea79fcda2a8e5defd9fab0c612c1b604b36e5d4ab7698ef24a778
 COREOS_INITRD_SHA512SUM := c4c2d973237d4c22c35b18593821e8660591b9a47a4402cb46d90e1ad565cf5d9c5c1ca1120b851a35c0e0aa50730e80750ab60f9ff037cd725c08436c40c7c2
-# The latest CT is 0.9.4, but it is not distributed as a pre-built binary.
-CT_VERSION = 0.9.3
-CT_SHA256SUM = bb5ccbaddd26e0cfd241309de72ef3011aa718095bd2f94ca19096d98efb6ab8
-SUDO = sudo
 
-export HOST1 HOST2 HOST3 WORKER1 WORKER2 PLACEMAT GINKGO
+export HOST1 HOST2 HOST3 WORKER1 WORKER2 PLACEMAT
 export COREOS_VERSION COREOS_KERNEL COREOS_INITRD
 
 # non-configuration variables
-ETCD_ARCHIVE := etcd-v$(ETCD_VERSION)-linux-amd64.tar.gz
 SSH_PRIVKEY = $(realpath ./mtest_key)
 OUTPUT := ./output
 COREOS_IMAGE := flatcar_production_qemu_image.img
@@ -35,7 +30,6 @@ SABAKAN_IMAGE := $(abspath $(OUTPUT))/sabakan.img
 SABAKAN_IMAGE_NAME := ghcr.io/cybozu-go/sabakan
 SABAKAN_IMAGE_TAG := dev
 SABAKAN_IMAGE_URL := $(SABAKAN_IMAGE_NAME):$(SABAKAN_IMAGE_TAG)
-CT := $(abspath $(OUTPUT))/ct
 ETCD := $(abspath $(OUTPUT))/etcd
 ETCDCTL := $(abspath $(OUTPUT))/etcdctl
 MACHINES_JSON := $(abspath $(OUTPUT))/machines.json
@@ -65,7 +59,7 @@ PLACEMAT_DEPS = \
 	$(OUTPUT)/host3.ign \
 	$(OUTPUT)/ignitions \
 	$(IGNITIONS)/files/etc/sabakan/sabakan-tls-ca.crt
-	
+
 .PHONY: all
 all:
 	@echo "Specify one of these targets:"
@@ -75,10 +69,6 @@ all:
 	@echo "    test     - run test in placemat env."
 	@echo "    setup    - install dependencies."
 	@echo "    clean    - clean temporary files."
-
-$(ETCD_ARCHIVE):
-	curl -sSLf -o $@ https://github.com/etcd-io/etcd/releases/download/v$(ETCD_VERSION)/etcd-v$(ETCD_VERSION)-linux-amd64.tar.gz
-	echo "$(ETCD_SHA256SUM) $@" | sha256sum -c -
 
 $(COREOS_IMAGE):
 	curl -sSLf -o $@.bz2 https://stable.release.flatcar-linux.net/amd64-usr/$(COREOS_VERSION)/$@.bz2
@@ -93,10 +83,10 @@ $(COREOS_INITRD):
 	curl -fSL -o $@ http://stable.release.flatcar-linux.net/amd64-usr/$(COREOS_VERSION)/$(notdir $@)
 	echo "$(COREOS_INITRD_SHA512SUM) $@" | sha512sum -c -
 
-$(OUTPUT)/etcd $(OUTPUT)/etcdctl: $(ETCD_ARCHIVE)
-	mkdir -p $(OUTPUT)
-	tar -C $(OUTPUT) -x -z --wildcards --strip-components 1 -f $< '*/$(notdir $@)'
-	touch $@
+# Copy the actual binaries, not symbolic links to aqua-proxy, because they are transferred to VMs.
+# Depend on aqua.yaml so that the binaries are copied again when the version is updated.
+$(OUTPUT)/etcd $(OUTPUT)/etcdctl: ../aqua.yaml
+	aqua cp -o $(OUTPUT) $(notdir $@)
 
 $(OUTPUT)/sabakan.img:
 	make -C ../ IMG=$(SABAKAN_IMAGE_NAME) TAG=$(SABAKAN_IMAGE_TAG) docker-build
@@ -116,14 +106,9 @@ $(OUTPUT)/ignitions:
 	cp -r ignitions $@
 	sed -i -e 's/@BRIDGE_ADDRESS@/$(BRIDGE_ADDRESS)/' $@/networkd/10-eth0.network
 
-$(CT):
-	curl -fsSL -o $@ https://github.com/flatcar/container-linux-config-transpiler/releases/download/v$(CT_VERSION)/ct-v$(CT_VERSION)-x86_64-unknown-linux-gnu
-	echo "$(CT_SHA256SUM) $@" | sha256sum -c -
-	chmod +x $@
-
-$(OUTPUT)/host.ign: host-ign.yml $(CT)
+$(OUTPUT)/host.ign: host-ign.yml ../aqua.yaml ../registry.yaml
 	mkdir -p $(OUTPUT)
-	$(CT) -strict -in-file=host-ign.yml --files-dir=. -pretty -out-file=$@
+	$(AQUA_EXEC) ct -strict -in-file=host-ign.yml --files-dir=. -pretty -out-file=$@
 
 $(OUTPUT)/host1.ign: $(OUTPUT)/host.ign
 	sed -e 's/__BRIDGE_ADDRESS__/$(BRIDGE_ADDRESS)/' \
@@ -179,8 +164,7 @@ clean:
 
 .PHONY: setup
 setup:
-	go install github.com/onsi/ginkgo/v2/ginkgo
-	sudo make -C ../ setup-cfssl
+	$(MAKE) -C .. setup-aqua
 
 .PHONY: gencerts
 gencerts:

@@ -5,6 +5,10 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Introduce aqua for development and test tool management in [#318](https://github.com/cybozu-go/sabakan/pull/318)
+
 ## [3.1.13] - 2026-11-04
 
 ### Changed

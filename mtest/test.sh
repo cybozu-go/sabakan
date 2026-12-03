@@ -2,7 +2,7 @@
 
 TARGET="$1"
 
-$GINKGO -v -focus="${TARGET}" .
+go tool ginkgo -v -focus="${TARGET}" .
 RET=$?
 
 exit $RET
