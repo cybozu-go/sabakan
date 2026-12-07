@@ -45,12 +45,6 @@ Usage of sabakan:
         <Listen IP>:<Port number> (default "0.0.0.0:10443")
   -ipxe-efi-path string
         path to ipxe.efi (default "/usr/lib/ipxe/ipxe.efi")
-  -logfile string
-        Log filename
-  -logformat string
-        Log format [plain,logfmt,json]
-  -loglevel string
-        Log level [critical,error,warning,info,debug]
   -metrics string
         <Listen IP>:<Port number> (default "0.0.0.0:10081")
   -server-cert string
@@ -87,8 +81,7 @@ Config file
 -----------
 
 Sabakan can read configurations from a YAML file if `-config-file` option is specified.
-When `-config-file` is specified, command line options are ignored except for logging
-options.
+When `-config-file` is specified, command line options are ignored.
 
 Properties in YAML are the same as the command-line option names without leading slashes.
 etcd config can be defined `etcd:`. The etcd parameters are defined by [cybozu-go/etcdutil](https://github.com/cybozu-go/etcdutil), and not shown below will use default values of the etcdutil.

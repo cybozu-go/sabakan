@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"syscall"
 	"testing"
 	"time"
 
@@ -31,11 +32,9 @@ func testMain(m *testing.M) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer func() {
-		stopSabakan()
-	}()
 
-	return m.Run(), nil
+	status := m.Run()
+	return status, stopSabakan()
 }
 
 func runEtcd() func() {
@@ -84,7 +83,7 @@ func TestMain(m *testing.M) {
 	os.Exit(status)
 }
 
-func runSabakan() (func(), error) {
+func runSabakan() (func() error, error) {
 	dataDir, err := os.MkdirTemp("", "")
 	if err != nil {
 		return nil, err
@@ -115,10 +114,21 @@ func runSabakan() (func(), error) {
 		resp, err = http.Get("http://localhost:10080/api/v1/config/ipam")
 		if err == nil {
 			resp.Body.Close()
-			return func() {
-				_ = command.Process.Kill()
-				_ = command.Wait()
-				os.RemoveAll(dataDir)
+			return func() error {
+				defer os.RemoveAll(dataDir)
+
+				timer := time.AfterFunc(30*time.Second, func() {
+					_ = command.Process.Kill()
+				})
+				defer timer.Stop()
+
+				if err := command.Process.Signal(syscall.SIGTERM); err != nil {
+					_ = command.Process.Kill()
+					_ = command.Wait()
+					return err
+				}
+
+				return command.Wait()
 			}, nil
 		}
 		time.Sleep(1 * time.Second)

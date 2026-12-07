@@ -4,8 +4,8 @@ import (
 	"context"
 
 	"github.com/cybozu-go/log"
-	"github.com/cybozu-go/well"
 	"go.universe.tf/netboot/dhcp4"
+	"golang.org/x/sync/errgroup"
 )
 
 // Server is DHCP4 server.
@@ -18,8 +18,8 @@ type Server struct {
 //
 // Once ctx is canceled, s.Conn will be closed.
 func (s Server) Serve(ctx context.Context) error {
-	env := well.NewEnvironment(ctx)
-	env.Go(func(ctx context.Context) error {
+	g, ctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
 		<-ctx.Done()
 		return s.Conn.Close()
 	})
@@ -43,7 +43,7 @@ func (s Server) Serve(ctx context.Context) error {
 
 		wrappedIntf := nativeInterface{intf}
 
-		env.Go(func(ctx context.Context) error {
+		g.Go(func() error {
 			resp, err := s.Handler.ServeDHCP(ctx, pkt, wrappedIntf)
 			switch err {
 			case errNotChosen, errNoRecord, errNoAction:
@@ -73,6 +73,5 @@ func (s Server) Serve(ctx context.Context) error {
 		})
 	}
 
-	env.Stop()
-	return env.Wait()
+	return g.Wait()
 }
