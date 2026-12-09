@@ -20,7 +20,7 @@ all: build
 
 .PHONY: build
 build: $(BUILT_TARGET)
-$(BUILT_TARGET): $(GO_FILES)
+$(BUILT_TARGET): $(GO_FILES) VERSION
 	CGO_ENABLED=0 go build -ldflags="-s -w" ./pkg/$@
 
 .PHONY: gqlgen-generate
