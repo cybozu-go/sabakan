@@ -5,7 +5,7 @@
 > For later releases, see [GitHub Releases](https://github.com/cybozu-go/sabakan/releases).
 
 All notable changes to this project up to v3.2.0 are documented in this file.
-This project adheres to [Semantic Versioning](http://semver.org/)..
+This project follows [Semantic Versioning](http://semver.org/).
 
 ## [3.2.0] - 2026-12-03
 
