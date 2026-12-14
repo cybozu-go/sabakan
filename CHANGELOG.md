@@ -1,9 +1,11 @@
 # Change Log
 
-All notable changes to this project will be documented in this file.
-This project adheres to [Semantic Versioning](http://semver.org/).
+> [!NOTE]
+> This file is no longer updated. It contains the changes up to v3.2.0.
+> For later releases, see [GitHub Releases](https://github.com/cybozu-go/sabakan/releases).
 
-## [Unreleased]
+All notable changes to this project up to v3.2.0 are documented in this file.
+This project follows [Semantic Versioning](http://semver.org/).
 
 - Remove the dependency on github.com/cybozu-go/well in [#326](https://github.com/cybozu-go/sabakan/pull/326)
 
@@ -428,7 +430,6 @@ No changes.  Only for updating Docker base image.
 
 See [CHANGELOG-0](./CHANGELOG-0.md).
 
-[Unreleased]: https://github.com/cybozu-go/sabakan/compare/v3.2.0...HEAD
 [3.2.0]: https://github.com/cybozu-go/sabakan/compare/v3.1.13...v3.2.0
 [3.1.13]: https://github.com/cybozu-go/sabakan/compare/v3.1.12...v3.1.13
 [3.1.12]: https://github.com/cybozu-go/sabakan/compare/v3.1.11...v3.1.12

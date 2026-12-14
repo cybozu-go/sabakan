@@ -13,28 +13,6 @@ It is also used for archive versions.
 
 Schema version is a positive integer.  It must be incremented when some data format has been changed.
 
-Prepare change log entries
---------------------------
-
-Add notable changes since the last release to [CHANGELOG.md](CHANGELOG.md).
-It should look like:
-
-```markdown
-(snip)
-## [Unreleased]
-
-### Added
-- Implement ... (#35)
-
-### Changed
-- Fix a bug in ... (#33)
-
-### Removed
-- Deprecated `-option` is removed ... (#39)
-
-(snip)
-```
-
 Increment schema version
 ------------------------
 When a backward-incompatible change in the data structure which is stored in etcd is to be merged to `main`, the schema version must be incremented
@@ -45,56 +23,29 @@ and conversion from old schema need to be implemented.
 3. Add conversion method from old schema.  Example: [models/etcd/convert2.go](./models/etcd/convert2.go).
 4. Call the conversion method from `driver.Upgrade` defined in [models/etcd/schema.go](./models/etcd/schema.go).
 
-Bump version
-------------
+Release a new version
+---------------------
 
-1. Determine a new API/program version number. Then set `VERSION` variable.
+1. Update the [VERSION](VERSION) file with a new version
+   without the "v" prefix.
+2. Create a pull request and merge it into `main`.
 
-    ```console
-    # Set VERSION and confirm it. It should not have "v" prefix.
-    $ VERSION=x.y.z
-    $ echo $VERSION
-    ```
+The [release workflow](.github/workflows/release.yaml)
+automatically publishes container images, creates a Git
+tag, and creates a GitHub release with generated release notes.
 
-2. Make a branch to release
+For a stable release, both `X.Y.Z` and `X.Y` image tags
+are published. For a pre-release, only the full version
+tag is published.
 
-    ```console
-    $ git checkout main
-    $ git pull
-    $ git checkout -b "bump-$VERSION"
-    ```
+Wait until the previous release has completed before
+updating VERSION again.
 
-3. Edit `CHANGELOG.md` for the new version ([example][]).
-4. Update `Version` constant in [version.go](./version.go).
-5. Commit the change and push it.
+If the release workflow fails, re-run it after resolving
+the cause. If a Git tag exists without a GitHub release,
+manual recovery is required.
 
-    ```console
-    $ git commit -a -m "Bump version to $VERSION"
-    $ git push -u origin HEAD
-    $ gh pr create -f
-    ```
-
-6. Merge this branch.
-7. Add a git tag to the main HEAD, then push it.
-
-    ```console
-    # Set VERSION again.
-    $ VERSION=x.y.z
-    $ echo $VERSION
-
-    $ git checkout main
-    $ git pull
-    $ git tag -a -m "Release v$VERSION" "v$VERSION"
-
-    # Make sure the release tag exists.
-    $ git tag -ln | grep $VERSION
-
-    $ git push origin "v$VERSION"
-    ```
-
-GitHub actions will build and push artifacts such as container images and
-create a new GitHub release.
+See [GitHub Releases](https://github.com/cybozu-go/sabakan/releases)
+for the release history.
 
 [semver]: https://semver.org/spec/v2.0.0.html
-[example]: https://github.com/cybozu-go/etcdpasswd/commit/77d95384ac6c97e7f48281eaf23cb94f68867f79
-[GitHub Actions]: https://github.com/cybozu-go/etcdpasswd/actions

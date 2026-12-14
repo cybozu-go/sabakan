@@ -18,6 +18,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          # Fetch the parent commit to check the change of VERSION.
+          fetch-depth: 2
 
       - name: Setup golang
         uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
@@ -42,6 +45,27 @@ jobs:
 
       - name: Run code check tools
         run: make lint
+
+      - name: Check VERSION
+        run: |
+          version=$(cat VERSION)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error file=VERSION::Invalid version: '${version}'"
+            exit 1
+          fi
+          git check-ref-format "refs/tags/v${version}"
+
+          # Only on pull requests, because the release workflow creates the tag after the push to main.
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            changes=$(git diff --name-only HEAD^1 HEAD -- VERSION)
+            if [[ -n "$changes" ]]; then
+              tags=$(git ls-remote --tags origin "refs/tags/v${version}")
+              if [[ -n "$tags" ]]; then
+                echo "::error file=VERSION::Tag v${version} already exists."
+                exit 1
+              fi
+            fi
+          fi
 
   unit-test:
     name: Unit Test
